@@ -133,8 +133,8 @@
     header { font-size: 12px; }
   }
   /* Magnifying glass */
+  .tools { position: fixed; top: 54px; right: 14px; z-index: 40; display: flex; gap: 8px; }
   .mag-btn {
-    position: fixed; top: 54px; right: 14px; z-index: 40;
     display: flex; align-items: center; gap: 7px;
     padding: 9px 14px; min-height: 44px; border-radius: 999px;
     border: 1px solid rgba(243,233,220,.3); background: rgba(243,233,220,.08);
@@ -158,10 +158,30 @@
     animation: none !important; opacity: 1 !important;
   }
   .lens .door-leaf { transition: none; }
+  .mag-btn .eq { display: none; gap: 2px; align-items: flex-end; height: 14px; }
+  .mag-btn[aria-pressed="true"] .eq { display: flex; }
+  .mag-btn[aria-pressed="true"] .note { display: none; }
+  .eq i { width: 3px; background: currentColor; border-radius: 1px; animation: eq 1s ease-in-out infinite; }
+  .eq i:nth-child(2) { animation-delay: -.35s; } .eq i:nth-child(3) { animation-delay: -.7s; }
+  @keyframes eq { 0%,100% { height: 4px; } 50% { height: 14px; } }
+  @media (prefers-reduced-motion: reduce) { .eq i { animation: none; height: 10px; } }
+  #songName { font-size: 13px; color: #e2c8a8; font-family: system-ui, sans-serif; }
+  .now { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; }
+  .now[hidden] { display: none; }
+  .skip {
+    width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
+    border: 1px solid rgba(243,233,220,.35); background: rgba(243,233,220,.1); color: #f3e9dc;
+    display: inline-flex; align-items: center; justify-content: center; transition: background .2s;
+  }
+  .skip .i-play { display: none; }
+  .skip.paused .i-play { display: block; } .skip.paused .i-pause { display: none; }
+  .skip:hover { background: rgba(243,233,220,.25); }
+  .skip:focus-visible { outline: 2px solid #e9c48a; outline-offset: 2px; }
   @media (max-width: 640px) {
-    .mag-btn { top: 48px; right: 8px; padding: 8px 11px; }
-    #magText { display: none; }
-    header { padding: 58px 60px 4px; }
+    .tools { top: 48px; right: 8px; gap: 6px; }
+    .mag-btn { padding: 8px 11px; }
+    .mag-btn span { display: none; }
+    header { padding: 58px 104px 4px 14px; text-align: left; font-size: 11px; }
   }
 </style>
 </head>
@@ -173,13 +193,21 @@
     <button class="nav" id="prev" aria-label="Previous page">&#10094;</button>
     <button class="nav" id="next" aria-label="Next page">&#10095;</button>
   </div>
+  <div class="tools">
+  <button class="mag-btn" id="musicBtn" aria-pressed="false" title="Christmas music">
+    <svg class="note" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8" fill="currentColor"/><circle cx="17.5" cy="16" r="2.8" fill="currentColor"/></svg>
+    <b class="eq" aria-hidden="true"><i></i><i></i><i></i></b>
+    <span id="musicText">Play music</span>
+  </button>
   <button class="mag-btn" id="magBtn" aria-pressed="false" title="Magnifying glass (M)">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="15" y1="15" x2="21" y2="21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
     <span id="magText">Magnify</span>
   </button>
+  </div>
   <footer>
     <div id="label"></div>
     <div class="dots" id="dots"></div>
+    <div class="now" id="now" hidden><span id="songName" aria-live="polite"></span><button class="skip" id="ppBtn" aria-label="Pause music" title="Pause"><svg class="i-pause" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg></button><button class="skip" id="skipBtn" aria-label="Next song" title="Next song"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 5l9 7-9 7z" fill="currentColor"/><rect x="16" y="5" width="3" height="14" rx="1" fill="currentColor"/></svg></button></div>
     <div class="hint">Tap the arrows, use ← → keys, or swipe · Magnify to read up close</div>
   </footer>
 
@@ -395,6 +423,192 @@ window.addEventListener('resize', () => {
     refreshLens();
   }, 120);
 });
+
+// ---- Christmas music: public-domain carols, played live in the browser ----
+// melody: [pitch, beats]; chords: [chord, beats] ('-' = rest). Both add up to the same length.
+const SONGS = [
+  { name: 'Silent Night', beat: 0.32, notes: [ // beat = eighth note, 6/8
+    ['G4',3],['A4',1],['G4',2],['E4',6], ['G4',3],['A4',1],['G4',2],['E4',6],
+    ['D5',4],['D5',2],['B4',6], ['C5',4],['C5',2],['G4',6],
+    ['A4',4],['A4',2],['C5',3],['B4',1],['A4',2], ['G4',3],['A4',1],['G4',2],['E4',6],
+    ['A4',4],['A4',2],['C5',3],['B4',1],['A4',2], ['G4',3],['A4',1],['G4',2],['E4',6],
+    ['D5',4],['D5',2],['F5',3],['D5',1],['B4',2], ['C5',6],['E5',6],
+    ['C5',3],['G4',1],['E4',2],['G4',3],['F4',1],['D4',2], ['C4',12] ],
+    chords: [['C',24],['G7',12],['C',12],['F',12],['C',12],['F',12],['C',12],['G7',12],['C',18],['G7',6],['C',12]] },
+  { name: 'Jingle Bells', beat: 0.36, notes: [ // beat = quarter note
+    ['E4',1],['E4',1],['E4',2], ['E4',1],['E4',1],['E4',2], ['E4',1],['G4',1],['C4',1.5],['D4',.5], ['E4',4],
+    ['F4',1],['F4',1],['F4',1.5],['F4',.5], ['F4',1],['E4',1],['E4',1],['E4',.5],['E4',.5],
+    ['E4',1],['D4',1],['D4',1],['E4',1], ['D4',2],['G4',2],
+    ['E4',1],['E4',1],['E4',2], ['E4',1],['E4',1],['E4',2], ['E4',1],['G4',1],['C4',1.5],['D4',.5], ['E4',4],
+    ['F4',1],['F4',1],['F4',1.5],['F4',.5], ['F4',1],['E4',1],['E4',1],['E4',.5],['E4',.5],
+    ['G4',1],['G4',1],['F4',1],['D4',1], ['C4',4] ],
+    chords: [['C',16],['F',4],['C',4],['D7',4],['G7',4],['C',16],['F',4],['C',4],['G7',4],['C',4]] },
+  { name: 'Deck the Halls', beat: 0.38, notes: [
+    ['G4',1.5],['F4',.5],['E4',1],['D4',1], ['C4',1],['D4',1],['E4',1],['C4',1],
+    ['D4',.5],['E4',.5],['F4',.5],['D4',.5],['E4',1.5],['D4',.5], ['C4',1],['B3',1],['C4',2],
+    ['G4',1.5],['F4',.5],['E4',1],['D4',1], ['C4',1],['D4',1],['E4',1],['C4',1],
+    ['D4',.5],['E4',.5],['F4',.5],['D4',.5],['E4',1.5],['D4',.5], ['C4',1],['B3',1],['C4',2],
+    ['D4',1.5],['E4',.5],['F4',1],['D4',1], ['E4',1.5],['F4',.5],['G4',1],['D4',1],
+    ['E4',.5],['F#4',.5],['G4',1],['A4',.5],['B4',.5],['C5',1], ['B4',1],['A4',1],['G4',2],
+    ['G4',1.5],['F4',.5],['E4',1],['D4',1], ['C4',1],['D4',1],['E4',1],['C4',1],
+    ['A4',.5],['A4',.5],['A4',.5],['A4',.5],['G4',1.5],['F4',.5], ['E4',1],['D4',1],['C4',2] ],
+    chords: [['C',8],['G7',2],['C',2],['G7',2],['C',2], ['C',8],['G7',2],['C',2],['G7',2],['C',2],
+             ['G7',4],['C',2],['G',2],['D7',4],['G',4], ['C',8],['F',4],['C',1],['G7',1],['C',2]] },
+  { name: 'We Wish You a Merry Christmas', beat: 0.42, notes: [ // 3/4
+    ['G4',1], ['C5',1],['C5',.5],['D5',.5],['C5',.5],['B4',.5], ['A4',1],['A4',1],['A4',1],
+    ['D5',1],['D5',.5],['E5',.5],['D5',.5],['C5',.5], ['B4',1],['G4',1],['G4',1],
+    ['E5',1],['E5',.5],['F5',.5],['E5',.5],['D5',.5], ['C5',1],['A4',1],['G4',.5],['G4',.5],
+    ['A4',1],['D5',1],['B4',1], ['C5',3] ],
+    chords: [['-',1],['C',3],['F',3],['D7',3],['G',3],['E7',3],['Am',3],['F',1],['G7',2],['C',3]] }
+];
+
+// Play order: upbeat first, Silent Night last
+['Deck the Halls','Jingle Bells','We Wish You a Merry Christmas','Silent Night'].forEach((n,i)=>{const j=SONGS.findIndex(s=>s.name===n);SONGS.splice(i,0,SONGS.splice(j,1)[0]);});
+
+const CHORDS = { C:[0,4,7], F:[5,9,0], G:[7,11,2], G7:[7,11,2,5], D7:[2,6,9,0], E7:[4,8,11,2], Am:[9,0,4] };
+
+const music = (() => {
+  let ctx = null, master = null, songGain = null, timer = null, playing = false;
+  let song = 0, pos = 0, cpos = 0, nextTime = 0, chordTime = 0;
+  const btn = document.getElementById('musicBtn');
+  const txt = document.getElementById('musicText');
+  const songName = document.getElementById('songName');
+  const now = document.getElementById('now');
+  const ppBtn = document.getElementById('ppBtn');
+
+  const midi = n => {
+    const m = /^([A-G])(#?)(\d)$/.exec(n);
+    return (+m[3] + 1) * 12 + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0);
+  };
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+
+  // A soft, warm room reverb built from decaying noise
+  function makeReverb() {
+    const len = Math.floor(ctx.sampleRate * 2.8);
+    const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    }
+    const conv = ctx.createConvolver(); conv.buffer = buf; return conv;
+  }
+
+  function setup() {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = 0.5;
+    const comp = ctx.createDynamicsCompressor();
+    const verb = makeReverb(), wet = ctx.createGain(); wet.gain.value = 0.32;
+    master.connect(comp); master.connect(verb); verb.connect(wet); wet.connect(comp);
+    comp.connect(ctx.destination);
+    newSongGain();
+  }
+  function newSongGain() { songGain = ctx.createGain(); songGain.gain.value = 1; songGain.connect(master); }
+
+  // One sustained voice: holds for the whole note, then releases smoothly
+  function voice(f, t, dur, o) {
+    const out = ctx.createGain(), lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = o.cutoff; lp.Q.value = 0.4;
+    const end = t + Math.max(0.08, dur - 0.015);
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.linearRampToValueAtTime(o.level, t + o.attack);
+    out.gain.linearRampToValueAtTime(o.level * o.sustain, t + o.attack + 0.2);
+    out.gain.setValueAtTime(o.level * o.sustain, end);
+    out.gain.exponentialRampToValueAtTime(0.0001, end + o.release);
+    lp.connect(out); out.connect(songGain);
+    const stopAt = end + o.release + 0.05;
+    o.partials.forEach(([type, mult, amt, detune]) => {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = type; osc.frequency.value = f * mult; osc.detune.value = detune || 0;
+      g.gain.value = amt; osc.connect(g); g.connect(lp);
+      if (o.vibrato) { // gentle vibrato that fades in on longer notes
+        const lfo = ctx.createOscillator(), depth = ctx.createGain();
+        lfo.frequency.value = 5.2; depth.gain.setValueAtTime(0, t);
+        depth.gain.linearRampToValueAtTime(o.vibrato, t + Math.min(0.6, dur));
+        lfo.connect(depth); depth.connect(osc.detune); lfo.start(t); lfo.stop(stopAt);
+      }
+      osc.start(t); osc.stop(stopAt);
+    });
+  }
+  const LEAD = { level: 0.34, attack: 0.045, sustain: 0.82, release: 0.32, cutoff: 2400, vibrato: 7,
+                 partials: [['triangle',1,1],['sine',1,.6,5],['sine',2,.12]] };
+  const PAD  = { level: 0.07, attack: 0.35, sustain: 0.9, release: 0.9, cutoff: 1100,
+                 partials: [['triangle',1,1],['sine',1,.7,-6]] };
+  const BASS = { level: 0.2, attack: 0.03, sustain: 0.7, release: 0.5, cutoff: 600,
+                 partials: [['sine',1,1],['triangle',2,.15]] };
+
+  function playChord(name, t, dur) {
+    const tones = CHORDS[name];
+    tones.forEach(pc => { let m = 55 + ((pc - 55) % 12 + 12) % 12; voice(hz(m), t, dur, PAD); });
+    let root = 36 + tones[0]; voice(hz(root), t, dur, BASS);
+  }
+
+  function schedule() {
+    const horizon = ctx.currentTime + 0.8;
+    const s = SONGS[song];
+    while (nextTime < horizon && pos < s.notes.length) {
+      const [p, b] = s.notes[pos++], len = b * s.beat;
+      if (p !== '-') voice(hz(midi(p)), nextTime, len, LEAD);
+      nextTime += len;
+    }
+    while (chordTime < horizon && cpos < s.chords.length) {
+      const [c, b] = s.chords[cpos++], len = b * s.beat;
+      if (c !== '-') playChord(c, chordTime, len);
+      chordTime += len;
+    }
+    if (pos >= s.notes.length && cpos >= s.chords.length && nextTime < horizon) {
+      const start = Math.max(nextTime, chordTime) + 2.2;   // pause between carols
+      const g = songGain; newSongGain(); setTimeout(() => g.disconnect(), 5000);
+      song = (song + 1) % SONGS.length; pos = cpos = 0; nextTime = chordTime = start;
+      const upcoming = song;
+      setTimeout(() => { if (playing && song === upcoming) showName(); }, Math.max(0, (start - ctx.currentTime) * 1000));
+    }
+  }
+
+  function showName() { songName.textContent = '♪ ' + SONGS[song].name; now.hidden = false; }
+  function setPP(isPlaying) {
+    ppBtn.setAttribute('aria-label', isPlaying ? 'Pause music' : 'Play music');
+    ppBtn.title = isPlaying ? 'Pause' : 'Play';
+    ppBtn.classList.toggle('paused', !isPlaying);
+  }
+
+  function play() {
+    if (!ctx) setup();
+    ctx.resume();
+    if (nextTime < ctx.currentTime) { nextTime = chordTime = ctx.currentTime + 0.15; }
+    playing = true;
+    clearInterval(timer); timer = setInterval(schedule, 150); schedule();
+    btn.setAttribute('aria-pressed', 'true'); txt.textContent = 'Music on';
+    setPP(true); showName();
+  }
+  function pause(hideRow) {
+    playing = false; clearInterval(timer);
+    if (ctx) ctx.suspend();
+    btn.setAttribute('aria-pressed', 'false'); txt.textContent = 'Play music';
+    setPP(false);
+    if (hideRow) { now.hidden = true; }
+  }
+  function skip() {
+    if (!ctx) return;
+    const old = songGain, t = ctx.currentTime;
+    old.gain.setValueAtTime(1, t); old.gain.linearRampToValueAtTime(0, t + 0.3);
+    setTimeout(() => old.disconnect(), 500);
+    newSongGain();
+    song = (song + 1) % SONGS.length; pos = cpos = 0;
+    nextTime = chordTime = t + 0.4;
+    showName();
+    if (!playing) play();
+  }
+
+  btn.onclick = () => (playing ? pause(true) : play());
+  ppBtn.onclick = () => (playing ? pause(false) : play());
+  document.getElementById('skipBtn').onclick = skip;
+  let resumeOnShow = false;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && playing) { resumeOnShow = true; pause(false); }
+    else if (!document.hidden && resumeOnShow) { resumeOnShow = false; play(); }
+  });
+  return { play, pause, skip, get playing() { return playing; } };
+})();
 
 current = makePage(0);
 stage.appendChild(current);
